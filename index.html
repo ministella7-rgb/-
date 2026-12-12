@@ -16,18 +16,39 @@ footer{text-align:center;color:#7a8598;font-size:12px;margin-top:20px}
 <header><div><h1>매일 체크리스트 ✨</h1><small>오늘 실천 체크 · 월별 실천일 · 연간 통계</small></div><button class="primary" onclick="goToday()">이번 달</button></header>
 <div class="month"><button onclick="changeMonth(-1)">‹</button><strong id="monthTitle"></strong><button onclick="changeMonth(1)">›</button></div>
 <div class="stats"><div class="stat">등록 항목<b id="total">0</b></div><div class="stat">이번 달 체크<b id="monthDone">0</b></div><div class="stat">오늘 완료<b id="todayDone">0</b></div></div>
-<section class="card"><h2>매일 체크할 항목 추가</h2><div class="add"><input id="newTask" placeholder="예: 책 읽기 30분"><button class="primary" onclick="addTask()">추가</button></div><p class="muted">항목별 날짜를 눌러 실천 여부를 기록해요. 위·아래 버튼으로 순서를 바꿀 수 있어요.</p></section>
+<section class="card"><h2>매일 체크할 항목 추가</h2><div class="add"><input id="newTask" placeholder="예: 책 읽기 30분"><button type="button" id="addTaskBtn" class="primary">추가</button></div><p id="addMessage" role="status" aria-live="polite" class="muted"></p><p class="muted">항목별 날짜를 눌러 실천 여부를 기록해요. 위·아래 버튼으로 순서를 바꿀 수 있어요.</p></section>
 <section class="card"><h2 id="recordTitle">월별 실천 기록</h2><div id="tasks"></div></section>
 <section class="card"><h2>월별 실천율 그래프</h2><p class="muted">선택한 항목의 해당 월 실천율(실천일 ÷ 해당 월 날짜 수)</p><div id="graph"></div><canvas id="chart" width="700" height="230"></canvas></section>
 <section class="card"><h2 id="annualTitle">연간 통계</h2><div class="yeargrid" id="annual"></div><p class="muted">월별 항목 체크 횟수와 실천율을 확인할 수 있어요.</p></section>
 <section class="card"><h2>데이터 백업 및 복원</h2><button onclick="backup()">백업 파일 저장</button> <button onclick="document.getElementById('restore').click()">백업 복원</button><button class="danger" onclick="resetAll()">전체 초기화</button><input id="restore" type="file" accept="application/json" hidden onchange="restore(event)"><p class="muted">기록은 이 브라우저에 저장됩니다. 기기 변경 전 백업 파일을 저장하세요.</p></section>
 <footer>개인 기록은 브라우저 내부에 저장됩니다.</footer>
 <script>
-let data=JSON.parse(localStorage.getItem('dailyChecklistV2')||'{"tasks":[],"checks":{}}');
+let data;
+try{
+  data=JSON.parse(localStorage.getItem('dailyChecklistV2')||'{"tasks":[],"checks":{}}');
+  if(!data||!Array.isArray(data.tasks)||!data.checks||typeof data.checks!=='object')data={tasks:[],checks:{}};
+}catch(e){data={tasks:[],checks:{}};}
 let view=new Date(); let selected=null;
 const key=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const monthKey=d=>key(d).slice(0,7);const save=()=>localStorage.setItem('dailyChecklistV2',JSON.stringify(data));
-function addTask(){let n=document.getElementById('newTask').value.trim();if(!n)return;data.tasks.push({id:Date.now()+Math.random(),name:n});document.getElementById('newTask').value='';save();render()}
+const monthKey=d=>key(d).slice(0,7);
+const save=()=>{try{localStorage.setItem('dailyChecklistV2',JSON.stringify(data));}catch(e){alert('브라우저 저장공간에 기록할 수 없습니다. 백업 파일을 저장한 뒤 다시 시도해 주세요.');throw e;}};
+function addTask(){
+  const input=document.getElementById('newTask');
+  const message=document.getElementById('addMessage');
+  const n=input.value.trim();
+  if(!n){message.textContent='할 일 이름을 입력해 주세요.';input.focus();return;}
+  if(!Array.isArray(data.tasks))data.tasks=[];
+  if(!data.checks||typeof data.checks!=='object')data.checks={};
+  data.tasks.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2),name:n});
+  try{
+    save(); input.value='';
+    message.textContent='항목이 추가됐어요. 아래 실천 기록에서 확인해 주세요.';
+    render();
+  }catch(err){
+    message.textContent='저장에 실패했어요. 브라우저 저장공간 설정을 확인해 주세요.';
+    console.error(err);
+  }
+}
 function changeMonth(n){view=new Date(view.getFullYear(),view.getMonth()+n,1);render()}
 function goToday(){view=new Date();render()}
 function daysInMonth(){return new Date(view.getFullYear(),view.getMonth()+1,0).getDate()}
@@ -51,6 +72,8 @@ function annualStats(){let el=document.getElementById('annual');el.innerHTML='';
 function backup(){let a=document.createElement('a'),blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});a.href=URL.createObjectURL(blob);a.download='체크리스트_백업.json';a.click();URL.revokeObjectURL(a.href)}
 function restore(e){let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{try{data=JSON.parse(r.result);save();render();alert('복원 완료')}catch{alert('백업 파일을 읽을 수 없습니다')}};r.readAsText(f)}
 function resetAll(){if(confirm('모든 항목과 기록을 삭제할까요?')){data={tasks:[],checks:{}};save();render()}}
+document.getElementById('addTaskBtn').addEventListener('click',addTask);
+document.getElementById('newTask').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTask();}});
 render();
 </script></body></html>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js');</script>
