@@ -1,11 +1,10 @@
 {
-  "name": "나의 월별 체크리스트",
-  "short_name": "체크리스트",
+  "name": "매일 체크리스트",
+  "short_name": "매일체크",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f4f6fb",
   "theme_color": "#5b78d6",
-  "description": "월별 할 일과 매달 반복되는 체크리스트 관리",
   "icons": [
     {
       "src": "icon-192.png",
