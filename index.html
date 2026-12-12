@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#5b78d6">
+<meta name="description" content="월별 할 일과 반복 체크리스트를 관리하는 개인용 앱">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>나의 체크리스트</title>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--ink:#263247;--muted:#718096;--accent:#5b78d6;--line:#e4e9f2;--green:#278b68;--red:#c45d64}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif}
+.wrap{max-width:760px;margin:auto;padding:18px 14px 36px}.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+h1{font-size:24px;margin:7px 0 4px}.sub{font-size:13px;color:var(--muted)}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 13px}
+.primary{background:var(--accent);color:white;font-weight:650}.soft{background:#e8edfb;color:var(--accent)}.danger{background:#fff0f0;color:var(--red)}
+.monthbar{display:flex;align-items:center;justify-content:center;gap:17px;margin:20px 0 14px}.monthbar button{font-size:20px;background:#e8edfb;color:var(--accent);padding:8px 14px}.month{font-size:20px;font-weight:750}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-bottom:14px}.stat,.card{background:var(--card);border-radius:15px;padding:14px;box-shadow:0 2px 8px #23324b0a}.stat small{display:block;color:var(--muted);font-size:12px}.stat strong{display:block;font-size:21px;margin-top:4px}
+.progress{height:8px;background:#e8edf5;border-radius:9px;overflow:hidden;margin:0 0 17px}.progress div{height:100%;background:var(--green);transition:width .2s}
+.card{margin-bottom:13px}.card h2{font-size:16px;margin:0 0 12px}
+.add{display:grid;grid-template-columns:1fr auto;gap:8px}input[type=text]{width:100%;min-width:0;border:1px solid var(--line);padding:11px;border-radius:10px;font:inherit}
+.options{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:10px;color:var(--muted);font-size:13px}.options label{display:flex;align-items:center;gap:5px}
+.task{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}.task:last-child{border:0}.task input{width:20px;height:20px;accent-color:var(--green)}.task .name{flex:1;overflow-wrap:anywhere}.task.done .name{text-decoration:line-through;color:#9ba5b3}.tag{font-size:11px;background:#eef2fc;color:#6379bd;padding:4px 7px;border-radius:7px;white-space:nowrap}.del{background:transparent;color:#a1a9b7;font-size:20px;padding:2px 7px}
+.empty{text-align:center;padding:20px 5px;color:var(--muted);font-size:14px}
+.tools{display:flex;gap:8px;flex-wrap:wrap}.tools button{font-size:13px}.hint{font-size:12px;color:var(--muted);line-height:1.55;margin-top:10px}.status{font-size:12px;color:var(--green);margin-top:8px}
+@media(max-width:420px){.stat{padding:10px}.stat strong{font-size:19px}.stat small{font-size:11px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><div><h1>나의 체크리스트 ✨</h1><div class="sub">월별 할 일 · 반복 항목 · 안전한 백업</div></div><button class="primary" id="thisMonth">이번 달</button></header>
+<div class="monthbar"><button id="prev" aria-label="이전 달">‹</button><div class="month" id="monthLabel"></div><button id="next" aria-label="다음 달">›</button></div>
+<div class="stats"><div class="stat"><small>전체</small><strong id="total">0</strong></div><div class="stat"><small>완료</small><strong id="done">0</strong></div><div class="stat"><small>남은 할 일</small><strong id="left">0</strong></div></div>
+<div class="progress"><div id="bar"></div></div>
+<section class="card"><h2>할 일 추가</h2><div class="add"><input type="text" id="taskInput" placeholder="예: 책 20분 읽기" maxlength="120"><button class="primary" id="addBtn">추가</button></div><div class="options"><label><input type="checkbox" id="repeat"> 매달 반복</label><span>선택하면 다음 달부터도 자동 등록돼요.</span></div></section>
+<section class="card"><h2>할 일 목록</h2><div id="list"></div></section>
+<section class="card"><h2>데이터 백업 및 복원</h2><div class="tools"><button class="soft" id="backup">백업 파일 저장</button><button class="soft" id="restoreBtn">백업 파일 복원</button><button class="danger" id="clear">전체 데이터 초기화</button><input type="file" id="restoreFile" accept=".json,application/json" hidden></div><div class="hint">기록은 이 기기의 브라우저에 저장됩니다. 기기 변경이나 브라우저 초기화에 대비해 가끔 백업 파일을 저장하세요. 복원하면 현재 기록을 백업 파일 내용으로 교체합니다.</div><div class="status" id="status"></div></section>
+<div class="hint">앱 설치 후에도 기기 내부에 저장됩니다. 중요한 기록은 백업 파일로 별도 보관하는 것을 권장합니다.</div>
+</div>
+<script>
+const DBKEY='monthly_checklist_secure_v2';
+let data={tasks:[],templates:[]}, view=new Date();view.setDate(1);
+const monthKey=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+const cur=()=>monthKey(view);
+function uid(){return (crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(16).slice(2))}
+function load(){try{const raw=localStorage.getItem(DBKEY);if(raw){const parsed=JSON.parse(raw);if(parsed&&Array.isArray(parsed.tasks)&&Array.isArray(parsed.templates))data=parsed}}catch(e){alert('저장된 데이터를 읽지 못했어요. 백업 파일이 있다면 복원해 주세요.')}}
+function persist(){try{localStorage.setItem(DBKEY,JSON.stringify(data));render();document.getElementById('status').textContent='저장 완료';}catch(e){alert('저장 공간이 부족해요. 백업 후 오래된 기록을 정리해 주세요.')}}
+function makeMonth(m){const present=new Set(data.tasks.filter(t=>t.month===m&&t.templateId).map(t=>t.templateId));data.templates.filter(t=>t.active!==false).forEach(t=>{if(!present.has(t.id))data.tasks.push({id:uid(),month:m,name:t.name,done:false,templateId:t.id})})}
+function render(){makeMonth(cur());localStorage.setItem(DBKEY,JSON.stringify(data));document.getElementById('monthLabel').textContent=`${view.getFullYear()}년 ${view.getMonth()+1}월`;const ts=data.tasks.filter(t=>t.month===cur()),dn=ts.filter(t=>t.done).length;document.getElementById('total').textContent=ts.length;document.getElementById('done').textContent=dn;document.getElementById('left').textContent=ts.length-dn;document.getElementById('bar').style.width=(ts.length?dn/ts.length*100:0)+'%';const list=document.getElementById('list');list.innerHTML='';if(!ts.length){list.innerHTML='<div class="empty">등록된 할 일이 없어요.<br>위에서 할 일을 추가해 보세요.</div>';return}ts.forEach(t=>{const r=document.createElement('div');r.className='task'+(t.done?' done':'');const c=document.createElement('input');c.type='checkbox';c.checked=t.done;c.onchange=()=>{t.done=c.checked;persist()};const n=document.createElement('div');n.className='name';n.textContent=t.name;r.append(c,n);if(t.templateId){const tag=document.createElement('span');tag.className='tag';tag.textContent='매달 반복';r.append(tag)}const x=document.createElement('button');x.className='del';x.textContent='×';x.title='이 달 항목 삭제';x.onclick=()=>{if(confirm('이 달의 할 일만 삭제할까요? 반복 설정은 유지됩니다.')){data.tasks=data.tasks.filter(a=>a.id!==t.id);persist()}};r.append(x);list.append(r)})}
+function add(){const inp=document.getElementById('taskInput'),name=inp.value.trim();if(!name){inp.focus();return}let templateId=null;if(document.getElementById('repeat').checked){templateId=uid();data.templates.push({id:templateId,name,active:true})}data.tasks.push({id:uid(),month:cur(),name,done:false,templateId});inp.value='';document.getElementById('repeat').checked=false;persist()}
+document.getElementById('addBtn').onclick=add;document.getElementById('taskInput').addEventListener('keydown',e=>{if(e.key==='Enter')add()});document.getElementById('prev').onclick=()=>{view.setMonth(view.getMonth()-1);render()};document.getElementById('next').onclick=()=>{view.setMonth(view.getMonth()+1);render()};document.getElementById('thisMonth').onclick=()=>{view=new Date();view.setDate(1);render()};
+document.getElementById('backup').onclick=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='체크리스트_백업_'+new Date().toISOString().slice(0,10)+'.json';a.click();URL.revokeObjectURL(url);document.getElementById('status').textContent='백업 파일을 저장했어요.'};
+document.getElementById('restoreBtn').onclick=()=>document.getElementById('restoreFile').click();
+document.getElementById('restoreFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const p=JSON.parse(await f.text());if(!Array.isArray(p.tasks)||!Array.isArray(p.templates))throw Error();if(confirm('현재 기록을 백업 파일의 내용으로 교체할까요?')){data=p;persist();document.getElementById('status').textContent='백업 복원 완료'}}catch(err){alert('올바른 체크리스트 백업 파일이 아니에요.')}e.target.value=''};
+document.getElementById('clear').onclick=()=>{if(confirm('모든 할 일과 반복 설정을 삭제할까요? 이 작업은 되돌릴 수 없어요.')){data={tasks:[],templates:[]};persist();document.getElementById('status').textContent='초기화 완료'}};
+load();render();
+if('serviceWorker' in navigator && location.protocol!=='file:'){navigator.serviceWorker.register('./sw.js').catch(()=>{})}
+</script>
+</body></html>
